@@ -14,16 +14,7 @@ pub(crate) enum Flavor {
 
 #[inline]
 pub(crate) fn decode(bytes: &[u8], options: DecodeOptions) -> Result<String, DecodingError> {
-    let capacity = if options.lossy {
-        // NOTE: This is the worst-case scenario where *every* byte is invalid,
-        // and we have to replace it with the "U+FFFD REPLACEMENT CHARACTER".
-        bytes.len().checked_mul(3).unwrap_or(ISIZE_MAX_USIZE)
-    } else {
-        // NOTE: Valid CESU-8 and MUTF-8 strings will always be longer than
-        // their UTF-8 counterparts, so we can use the length of the input
-        // bytes as a speculative capacity.
-        bytes.len()
-    };
+    let capacity = decoded_capacity(bytes.len(), options.lossy);
 
     let mut decoded = Vec::<u8>::with_capacity(capacity);
     let mut index = 0;
@@ -207,9 +198,8 @@ fn decode_code_point(code_point: u32) -> [u8; 4] {
 ///
 /// # Panics
 ///
-/// If `value` is greater than <code>[isize::MAX] / 2</code> bytes long, this
-/// function might panic by trying to allocate a vector with a capacity greater
-/// than [`isize::MAX`] bytes.
+/// This function will panic if the buffer required to encode `value` exceeds
+/// [`isize::MAX`] bytes.
 #[must_use]
 #[inline]
 pub(crate) fn encode(value: &str, flavor: Flavor) -> Vec<u8> {
@@ -227,13 +217,12 @@ pub(crate) fn encode(value: &str, flavor: Flavor) -> Vec<u8> {
 ///
 /// # Panics
 ///
-/// If `value` is greater than <code>[isize::MAX] / 2</code> bytes long, this
-/// function might panic by trying to allocate a vector with a capacity greater
-/// than [`isize::MAX`] bytes.
+/// This function will panic if the total buffer, including any existing bytes,
+/// required to encode `value` exceeds [`isize::MAX`] bytes.
 #[inline]
 pub(crate) fn encode_into(value: &str, flavor: Flavor, buf: &mut Vec<u8>) {
-    let capacity = value.len().checked_mul(2).unwrap_or(ISIZE_MAX_USIZE);
-    buf.reserve(capacity);
+    let additional = encoded_additional_capacity(value.len(), buf.len(), flavor);
+    buf.reserve(additional);
 
     let bytes = value.as_bytes();
     let mut index = 0;
@@ -309,4 +298,89 @@ fn encode_surrogate(surrogate: u16) -> [u8; 3] {
     ]
 }
 
+#[must_use]
+#[inline]
+fn decoded_capacity(bytes_len: usize, lossy: bool) -> usize {
+    if lossy {
+        // NOTE: This is the worst-case scenario where *every* byte is invalid,
+        // and we have to replace it with the "U+FFFD REPLACEMENT CHARACTER".
+        bytes_len.saturating_mul(3).min(ISIZE_MAX_USIZE)
+    } else {
+        // NOTE: Valid CESU-8 and MUTF-8 strings will always be longer than
+        // their UTF-8 counterparts, so we can use the length of the input
+        // bytes as a speculative capacity.
+        bytes_len
+    }
+}
+
+#[must_use]
+#[inline]
+fn encoded_additional_capacity(value_len: usize, buf_len: usize, flavor: Flavor) -> usize {
+    let max_encoded_len = match flavor {
+        // NOTE: In CESU-8, only 4-byte UTF-8 characters expand (into 6-byte
+        // surrogate pairs), adding at most 2 bytes per 4-byte character.
+        Flavor::Cesu8 => value_len.saturating_add((value_len / 4) * 2),
+        // NOTE: In MUTF-8, every 1-byte null character (`0x00`) expands to the
+        // 2-byte sequence `0xc0 0x80`.
+        Flavor::Mutf8 => value_len.saturating_mul(2),
+    };
+
+    max_encoded_len.min(ISIZE_MAX_USIZE.saturating_sub(buf_len))
+}
+
 const ISIZE_MAX_USIZE: usize = isize::MAX as usize;
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::{decoded_capacity, encoded_additional_capacity, Flavor, ISIZE_MAX_USIZE};
+
+    #[test]
+    fn lossy_decoded_capacity_clamps_to_isize_max() {
+        assert_eq!(decoded_capacity(16, false), 16);
+        assert_eq!(decoded_capacity(16, true), 48);
+        assert_eq!(
+            decoded_capacity(ISIZE_MAX_USIZE / 3 + 1, true),
+            ISIZE_MAX_USIZE
+        );
+        assert_eq!(decoded_capacity(ISIZE_MAX_USIZE, true), ISIZE_MAX_USIZE);
+    }
+
+    #[test]
+    fn encoded_capacity_clamps_and_accounts_for_existing_buf() {
+        assert_eq!(encoded_additional_capacity(4, 0, Flavor::Cesu8), 6);
+        assert_eq!(encoded_additional_capacity(7, 0, Flavor::Cesu8), 9);
+        assert_eq!(encoded_additional_capacity(4, 0, Flavor::Mutf8), 8);
+
+        assert_eq!(
+            encoded_additional_capacity(ISIZE_MAX_USIZE / 2 + 1, 0, Flavor::Mutf8),
+            ISIZE_MAX_USIZE
+        );
+        assert_eq!(
+            encoded_additional_capacity((ISIZE_MAX_USIZE / 3) * 2 + 4, 0, Flavor::Cesu8),
+            ISIZE_MAX_USIZE
+        );
+        assert_eq!(
+            encoded_additional_capacity(ISIZE_MAX_USIZE / 2 + 1, 64, Flavor::Mutf8),
+            ISIZE_MAX_USIZE - 64
+        );
+        assert_eq!(
+            encoded_additional_capacity(16, ISIZE_MAX_USIZE - 8, Flavor::Cesu8),
+            8
+        );
+    }
+
+    #[test]
+    fn encode_into_preserves_exact_preallocated_cesu8_capacity() {
+        let mut buf = Vec::with_capacity(10);
+        buf.extend_from_slice(b"ab: ");
+        let initial_ptr = buf.as_ptr();
+
+        crate::encode_into("\u{10400}", &mut buf);
+
+        assert_eq!(buf.as_slice(), b"ab: \xed\xa0\x81\xed\xb0\x80");
+        assert_eq!(buf.capacity(), 10);
+        assert_eq!(buf.as_ptr(), initial_ptr);
+    }
+}
