@@ -152,18 +152,6 @@ workspace = true
 path = "dev_util"
 
 ################################################################################
-# Build Dependencies
-################################################################################
-
-# `rustc_version` is used to check the version of the compiler in the build
-# script to automatically enable the `nightly` feature if the compiler is
-# nightly.
-#
-# https://github.com/djc/rustc-version-rs/blob/main/Cargo.toml
-[build-dependencies.rustc_version]
-version = "0.4.0"
-
-################################################################################
 # Benchmarks
 ################################################################################
 
