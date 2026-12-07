@@ -7,8 +7,7 @@ resolver = "2"
 ################################################################################
 
 [workspace.package]
-# Be sure to update the version number in `README.md`.
-version = "1.2.0"
+version = "1.2.1"
 authors = ["Sean C. Roach <me@seancroach.dev>"]
 edition = "2021"
 
@@ -74,7 +73,6 @@ authors.workspace = true
 edition.workspace = true
 rust-version = "1.85.0"
 description = "An extremely fast, SIMD accelerated, encoding and decoding library for CESU-8 and Modified UTF-8."
-homepage = "https://github.com/seancroach/simd_cesu8"
 repository = "https://github.com/seancroach/simd_cesu8"
 license = "Apache-2.0 OR MIT"
 keywords = ["cesu8", "decode", "encode", "mutf8", "no_std"]
@@ -150,18 +148,6 @@ workspace = true
 # `simd_cesu8`'s benchmarks and tests, such as generating random data.
 [dev-dependencies.dev_util]
 path = "dev_util"
-
-################################################################################
-# Build Dependencies
-################################################################################
-
-# `rustc_version` is used to check the version of the compiler in the build
-# script to automatically enable the `nightly` feature if the compiler is
-# nightly.
-#
-# https://github.com/djc/rustc-version-rs/blob/main/Cargo.toml
-[build-dependencies.rustc_version]
-version = "0.4.0"
 
 ################################################################################
 # Benchmarks
