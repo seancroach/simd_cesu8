@@ -4,6 +4,7 @@
 //! in the root of this crate.
 
 use alloc::borrow::Cow;
+use alloc::vec::Vec;
 
 use simdutf8::basic::from_utf8;
 
