@@ -278,6 +278,74 @@ pub(crate) fn encode_into(value: &str, flavor: Flavor, buf: &mut Vec<u8>) {
     }
 }
 
+/// Encodes and writes a string into a provided writer using the given flavor
+/// of encoding: CESU-8 or MUTF-8.
+///
+/// NOTE: This function is inlined. It is expected that the call site of this
+/// function is **not** inlined. This is to ensure that LLVM elides the flavor
+/// logic when the flavor is known at compile time.
+#[inline]
+#[cfg(feature = "std")]
+pub(crate) fn write_encoded<W: std::io::Write>(
+    value: &str,
+    flavor: Flavor,
+    buf: &mut W,
+) -> std::io::Result<()> {
+    let bytes = value.as_bytes();
+    let mut index = 0;
+
+    while index < bytes.len() {
+        // SAFETY: We know that `index` is less than `bytes.len()`. This is
+        // surprisingly significantly faster than a while let loop.
+        let first = unsafe { *bytes.get_unchecked(index) };
+
+        // PERF: While it's tempting to use a match statement here, converting
+        // this logic to the if statement you see here (without merging 2 and 3)
+        // improved performance by over 80%.
+        if first <= 0x7f {
+            if flavor == Flavor::Mutf8 && first == 0x00 {
+                buf.write_all(&[0xc0, 0x80])?;
+            } else {
+                buf.write_all(&[first])?;
+            }
+
+            index += 1;
+        } else if first <= 0xdf {
+            // SAFETY: We know that `bytes` is a valid UTF-8 string, so the
+            // slice is guaranteed to be valid.
+            let slice = unsafe { bytes.get_unchecked(index..index + 2) };
+            buf.write_all(slice)?;
+            index += 2;
+        } else if first <= 0xef {
+            // SAFETY: We know that `bytes` is a valid UTF-8 string, so the
+            // slice is guaranteed to be valid.
+            let slice = unsafe { bytes.get_unchecked(index..index + 3) };
+            buf.write_all(slice)?;
+            index += 3;
+        } else {
+            // SAFETY: We know that `bytes` is a valid UTF-8 string, so the
+            // slice is guaranteed to be valid.
+            let slice = unsafe { bytes.get_unchecked(index..index + 4) };
+
+            let &[first, second, third, fourth] = slice else {
+                // SAFETY: We know that the slice is exactly four bytes.
+                unsafe { hint::unreachable_unchecked() };
+            };
+
+            let code_point = (u32::from(first & 0b0000_0111) << 18)
+                | (u32::from(second & 0b0011_1111) << 12)
+                | (u32::from(third & 0b0011_1111) << 6)
+                | u32::from(fourth & 0b0011_1111);
+
+            let [s1, s2] = to_surrogate_pair(code_point);
+            buf.write_all([encode_surrogate(s1), encode_surrogate(s2)].as_flattened())?;
+            index += 4;
+        }
+    }
+
+    Ok(())
+}
+
 #[must_use]
 #[inline]
 fn to_surrogate_pair(code_point: u32) -> [u16; 2] {
