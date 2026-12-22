@@ -68,7 +68,7 @@ library for CESU-8 and MUTF-8 encoding and decoding in Rust. I originally
 started this project, however, because there's a few minor semantic errors in
 the `cesu8` library that I wanted to fix myself.
 
-[`criterion`]: https://github.com/bheisler/criterion.rs
+[`criterion`]: https://github.com/criterion-rs/criterion.rs
 
 [`critcmp`]: https://github.com/BurntSushi/critcmp
 
@@ -205,7 +205,7 @@ decoding null bytes. The same reasoning applies here, as the overhead is higher.
   the borrow paths in this library.
 - To the authors of [`simdnbt`] for the inspiration of using `portable_simd`.
 
-[`cesu8`]: https://github.com/emk/cesu8-rs/
+[`cesu8`]: https://github.com/emk/cesu8-rs
 
 [`simdutf8`]: https://github.com/rusticstuff/simdutf8
 
@@ -217,10 +217,10 @@ Licensed under either of
 
 - Apache License, Version 2.0
   ([LICENSE-APACHE](https://github.com/seancroach/simd_cesu8/blob/main/LICENSE-APACHE)
-  or <http://www.apache.org/licenses/LICENSE-2.0>)
+  or <https://www.apache.org/licenses/LICENSE-2.0>)
 - MIT license
   ([LICENSE-MIT](https://github.com/seancroach/simd_cesu8/blob/main/LICENSE-MIT)
-  or <http://opensource.org/licenses/MIT>)
+  or <https://opensource.org/license/mit>)
 
 at your option.
 
