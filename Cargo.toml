@@ -71,7 +71,7 @@ name = "simd_cesu8"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-rust-version = "1.85.0"
+rust-version = "1.94.0"
 description = "An extremely fast, SIMD accelerated, encoding and decoding library for CESU-8 and Modified UTF-8."
 repository = "https://github.com/seancroach/simd_cesu8"
 license = "Apache-2.0 OR MIT"
@@ -112,11 +112,11 @@ default = ["std"]
 bench = []
 
 # The `nightly` feature enables nightly-only features like `portable_simd`.
-nightly = []
+nightly = ["macerator/nightly"]
 
 # The `std` feature enables the use of the standard library. This is useful for
 # `simdutf8` so it can use its CPU feature detection.
-std = ["simdutf8/std"]
+std = ["simdutf8/std", "macerator/std"]
 
 ################################################################################
 # Dependencies
@@ -129,6 +129,14 @@ std = ["simdutf8/std"]
 [dependencies.simdutf8]
 version = "0.1.4"
 default-features = false
+
+# `macerator` is used for portable SIMD on stable Rust.
+#
+# https://github.com/wingertge/macerator/blob/main/Cargo.toml
+[dependencies.macerator]
+version = "0.6.0"
+default-features = false
+features = ["avx512"]
 
 ################################################################################
 # Dev Dependencies
