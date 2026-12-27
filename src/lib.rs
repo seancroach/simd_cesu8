@@ -394,6 +394,23 @@ pub fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, DecodingError> {
     }
 }
 
+/// Returns the exact number of bytes needed to encode `value` as CESU-8
+/// without allocating or writing the encoded bytes.
+///
+/// # Examples
+///
+/// ```
+/// use simd_cesu8::encoded_len;
+///
+/// assert_eq!(encoded_len(""), 0);
+/// assert_eq!(encoded_len("\0𐐀"), 7);
+/// ```
+#[must_use]
+#[inline]
+pub fn encoded_len(value: &str) -> usize {
+    internal::encoded_len(value, Flavor::Cesu8)
+}
+
 /// Encodes a string to CESU-8.
 ///
 /// The algorithm is as follows:

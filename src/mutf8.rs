@@ -409,6 +409,23 @@ pub fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, DecodingError> {
     }
 }
 
+/// Returns the exact number of bytes needed to encode `value` as MUTF-8
+/// without allocating or writing the encoded bytes.
+///
+/// # Examples
+///
+/// ```
+/// use simd_cesu8::mutf8::encoded_len;
+///
+/// assert_eq!(encoded_len(""), 0);
+/// assert_eq!(encoded_len("\0𐐀"), 8);
+/// ```
+#[must_use]
+#[inline]
+pub fn encoded_len(value: &str) -> usize {
+    internal::encoded_len(value, Flavor::Mutf8)
+}
+
 /// Encodes a string to MUTF-8.
 ///
 /// The algorithm is as follows:
