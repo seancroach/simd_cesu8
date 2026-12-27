@@ -189,6 +189,17 @@ fn decode_code_point(code_point: u32) -> [u8; 4] {
     ]
 }
 
+#[inline]
+pub(crate) fn encoded_len(value: &str, flavor: Flavor) -> usize {
+    // In valid UTF-8 only four-byte leading bytes are >= 0xf0. Each
+    // introduces a six-byte surrogate pair. MUTF-8 also expands NUL to
+    // two bytes. Even an all-NUL string fits since str lengths are
+    // bounded by isize::MAX.
+    value.bytes().fold(value.len(), |len, byte| {
+        len + 2 * usize::from(byte >= 0xf0) + usize::from(flavor == Flavor::Mutf8 && byte == 0)
+    })
+}
+
 /// Encodes a string into a new vector of bytes using the given flavor of
 /// encoding: CESU-8 or MUTF-8.
 ///
